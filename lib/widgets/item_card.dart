@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
@@ -18,34 +19,46 @@ class ItemCard extends StatelessWidget {
     final navigator = Navigator.of(context);
     final auth = context.read<AuthState>();
 
-    if (item.name == "Tambah Experience") {
-      if (!await ensureLoggedIn(context)) return;
-      navigator.push(
-        MaterialPageRoute(builder: (context) => const ExperienceFormPage()),
-      );
-    } else if (item.name == "Tambah Education") {
-      navigator.push(
-        MaterialPageRoute(builder: (context) => const EducationFormPage()),
-      );
-    } else if (item.name == "Lihat Experience") {
-      navigator.push(
-        MaterialPageRoute(builder: (context) => const ExperienceListScreen()),
-      );
-    } else if (item.name == "Login") {
-      navigator.push(
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
-      );
-    } else if (item.name == "Logout") {
-      if (!auth.isLoggedIn) {
+    switch (item.name) {
+      case "Tambah Experience":
+        if (!await ensureLoggedIn(context)) return;
+        navigator.push(
+          MaterialPageRoute(builder: (context) => const ExperienceFormPage()),
+        );
+      case "Tambah Education":
+        if (!await ensureLoggedIn(context)) return;
+        navigator.push(
+          MaterialPageRoute(builder: (context) => const EducationFormPage()),
+        );
+      case "Lihat Experience":
+        navigator.push(
+          MaterialPageRoute(builder: (context) => const ExperienceListScreen()),
+        );
+      case "Lihat Education":
+        navigator.push(
+          MaterialPageRoute(builder: (context) => const EducationListScreen()),
+        );
+      case "Login":
+        navigator.push(
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
+        );
+      case "Logout":
+        if (!auth.isLoggedIn) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(const SnackBar(content: Text("Kamu belum login.")));
+          return;
+        }
+        await auth.logout();
         messenger
           ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text("Kamu belum login.")));
-        return;
-      }
-      await auth.logout();
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text("Berhasil logout.")));
+          ..showSnackBar(const SnackBar(content: Text("Berhasil logout.")));
+      default:
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text("Kamu telah menekan tombol ${item.name}!")),
+          );
     }
   }
 
