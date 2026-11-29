@@ -1,5 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class EducationFormPage extends StatefulWidget {
   const EducationFormPage({super.key});
@@ -14,17 +20,18 @@ class _EducationFormPageState extends State<EducationFormPage> {
   final _endYearController = TextEditingController();
 
   String _institution = "";
-  String? _level; // null = belum dipilih ("---------")
+  String? _level; 
   String _description = "";
   bool _isOngoing = false;
   String _skills = "";
   String _imageUrl = "";
+  bool _isSubmitting = false;
 
-  final List<String> _levels = [
+  final List<String> _levels = const [
     'Elementary School',
     'Junior High School',
     'Senior High School',
-    'Bachelor`s Degree',
+    "Bachelor's Degree",
   ];
 
   @override
@@ -65,6 +72,118 @@ class _EducationFormPageState extends State<EducationFormPage> {
     return null;
   }
 
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final loggedIn = await ensureLoggedIn(context);
+    if (!loggedIn || !mounted) return;
+
+    final auth = context.read<AuthState>();
+    final api = context.read<ApiClient>();
+    final token = auth.token!;
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      final skillList = _skills
+          .split(',')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .join(', ');
+
+      final newEducation = Education(
+        title: _institution.trim(),
+        description: _description.trim(),
+        categoryEdu: _level!,
+        startYear: int.parse(_startYearController.text.trim()),
+        endYear: _isOngoing ? null : int.parse(_endYearController.text.trim()),
+        isOngoing: _isOngoing,
+        skills: skillList,
+        thumbnail: _imageUrl.trim().isEmpty ? null : _imageUrl.trim(),
+      );
+
+      await api.createEducation(newEducation, token: token);
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Education berhasil ditambahkan!'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Institusi: ${newEducation.title}'),
+                Text('Jenjang: ${newEducation.categoryEdu}'),
+                Text('Deskripsi: ${newEducation.description}'),
+                Text(
+                  'Masih Berlangsung: ${newEducation.isOngoing ? "Ya" : "Tidak"}',
+                ),
+                Text('Tahun Mulai: ${newEducation.startYear}'),
+                Text(
+                  'Tahun Selesai: ${newEducation.isOngoing ? "Sekarang" : newEducation.endYear}',
+                ),
+                Text('Skill: ${skillList.isEmpty ? "-" : skillList}'),
+                Text('URL Gambar: ${newEducation.thumbnail ?? "-"}'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              child: const Text('OK'),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const EducationListScreen()),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final tokenRejected =
+          e.statusCode == 401 ||
+          (e.statusCode == 403 && e.message.contains('Invalid token'));
+
+      if (tokenRejected) {
+        await auth.logout();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sesi habis. Silakan login lagi.')),
+        );
+        await ensureLoggedIn(context); 
+        return;
+      }
+
+      String message;
+      if (e.statusCode == 403) {
+        message = 'Akun ini tidak diizinkan menambah education.';
+      } else if (e.statusCode == 400) {
+        message = 'Data tidak valid: ${e.message}';
+      } else {
+        message = 'Gagal menyimpan (${e.statusCode}).';
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak bisa terhubung ke server.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -81,18 +200,13 @@ class _EducationFormPageState extends State<EducationFormPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Nama institusi
               _label("Nama Institusi/Jenjang"),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
                 child: TextFormField(
                   maxLength: 100,
                   decoration: _decoration("Masukkan jenjang pendidikanmu"),
-                  onChanged: (String? value) {
-                    setState(() {
-                      _institution = value!;
-                    });
-                  },
+                  onChanged: (String? value) => _institution = value ?? "",
                   validator: (String? value) {
                     if (value == null || value.trim().isEmpty) {
                       return "Nama institusi tidak boleh kosong!";
@@ -105,7 +219,6 @@ class _EducationFormPageState extends State<EducationFormPage> {
                 ),
               ),
 
-              // Jenjang pendidikan
               _label("Jenjang Pendidikan"),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -132,18 +245,13 @@ class _EducationFormPageState extends State<EducationFormPage> {
                 ),
               ),
 
-              // Deskripsi
               _label("Deskripsi"),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
                 child: TextFormField(
                   maxLines: 5,
                   decoration: _decoration("Ceritakan pengalaman pendidikanmu"),
-                  onChanged: (String? value) {
-                    setState(() {
-                      _description = value!;
-                    });
-                  },
+                  onChanged: (String? value) => _description = value ?? "",
                   validator: (String? value) {
                     if (value == null || value.trim().isEmpty) {
                       return "Deskripsi tidak boleh kosong!";
@@ -153,7 +261,6 @@ class _EducationFormPageState extends State<EducationFormPage> {
                 ),
               ),
 
-              // Msh berlangsung atau ga
               _label("Masih Berlangsung?"),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -173,7 +280,6 @@ class _EducationFormPageState extends State<EducationFormPage> {
                 ),
               ),
 
-              // Tahun mulai
               _label("Tahun Mulai"),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -187,7 +293,6 @@ class _EducationFormPageState extends State<EducationFormPage> {
                 ),
               ),
 
-              // Tahun selesai
               _label("Tahun Selesai"),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -217,21 +322,15 @@ class _EducationFormPageState extends State<EducationFormPage> {
                 ),
               ),
 
-              // Skill
               _label("Skill (pisahkan dengan koma)"),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
                 child: TextFormField(
                   decoration: _decoration("Masukkan skills yang kamu dapatkan"),
-                  onChanged: (String? value) {
-                    setState(() {
-                      _skills = value!;
-                    });
-                  },
+                  onChanged: (String? value) => _skills = value ?? "",
                 ),
               ),
 
-              // URL gambar
               _label("URL Gambar"),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -240,16 +339,16 @@ class _EducationFormPageState extends State<EducationFormPage> {
                   decoration: _decoration(
                     "https://drive.google.com/thumbnail?id=...&sz=w1000",
                   ),
-                  onChanged: (String? value) {
-                    setState(() {
-                      _imageUrl = value!;
-                    });
-                  },
+                  onChanged: (String? value) => _imageUrl = value ?? "",
                   validator: (String? value) {
                     if (value == null || value.trim().isEmpty) {
-                      return null;
+                      return null; // opsional
                     }
-                    final uri = Uri.tryParse(value.trim());
+                    final text = value.trim();
+                    if (text.length > 200) {
+                      return "URL terlalu panjang (maksimal 200 karakter).";
+                    }
+                    final uri = Uri.tryParse(text);
                     final isDriveThumbnail =
                         uri != null &&
                         uri.scheme == 'https' &&
@@ -264,7 +363,6 @@ class _EducationFormPageState extends State<EducationFormPage> {
                 ),
               ),
 
-              // Tombol
               Align(
                 alignment: Alignment.centerRight,
                 child: Padding(
@@ -275,69 +373,17 @@ class _EducationFormPageState extends State<EducationFormPage> {
                         Theme.of(context).colorScheme.secondary,
                       ),
                     ),
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        final skillList = _skills
-                            .split(',')
-                            .map((s) => s.trim())
-                            .where((s) => s.isNotEmpty)
-                            .join(', ');
-                        showDialog(
-                          context: context,
-                          builder: (context) {
-                            return AlertDialog(
-                              title: const Text(
-                                'Education berhasil ditambahkan!',
-                              ),
-                              content: SingleChildScrollView(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Institusi: ${_institution.trim()}'),
-                                    Text('Jenjang: $_level'),
-                                    Text('Deskripsi: ${_description.trim()}'),
-                                    Text(
-                                      'Masih Berlangsung: ${_isOngoing ? "Ya" : "Tidak"}',
-                                    ),
-                                    Text(
-                                      'Tahun Mulai: ${_startYearController.text.trim()}',
-                                    ),
-                                    Text(
-                                      'Tahun Selesai: ${_isOngoing ? "Sekarang" : _endYearController.text.trim()}',
-                                    ),
-                                    Text(
-                                      'Skill: ${skillList.isEmpty ? "-" : skillList}',
-                                    ),
-                                    Text(
-                                      'URL Gambar: ${_imageUrl.trim().isEmpty ? "-" : _imageUrl.trim()}',
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              actions: [
-                                TextButton(
-                                  child: const Text('OK'),
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _formKey.currentState!.reset();
-                                    setState(() {
-                                      _level = null;
-                                      _isOngoing = false;
-                                      _startYearController.clear();
-                                      _endYearController.clear();
-                                    });
-                                  },
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      }
-                    },
-                    child: const Text(
-                      "Tambah Education",
-                      style: TextStyle(color: Colors.white),
-                    ),
+                    onPressed: _isSubmitting ? null : _submit,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text(
+                            "Tambah Education",
+                            style: TextStyle(color: Colors.white),
+                          ),
                   ),
                 ),
               ),
