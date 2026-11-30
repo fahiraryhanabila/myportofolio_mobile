@@ -1,3 +1,5 @@
+![CI](https://github.com/fahiraryhanabila/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)
+
 # myportofolio_mobile
 
 A new Flutter project.
@@ -17,7 +19,7 @@ For help getting started with Flutter development, view the
 samples, guidance on mobile development, and a full API reference.
 
 ## Tentang Aplikasi
-**MyPortofolio Mobile** merupakan sebuah aplikasi portofolio personal berbasis Flutter, guna memenuhi tugas individu (*Individual Assignment*) mata kuliah Pemrograman Berbasis Platform (PBP). Aplikasi ini dikembangkan sebagai versi *mobile* dari proyek portofolio sebelumnya yang berbasis Django.
+**MyPortofolio Mobile** merupakan sebuah aplikasi portofolio personal berbasis Flutter, guna memenuhi tugas individu (*Individual Assignment*) mata kuliah Pemrograman Berbasis Platform (PBP). Aplikasi ini dikembangkan sebagai versi *mobile* dari proyek portofolio berbasis Django dan terhubung ke backend tersebut melalui Django REST Framework (DRF).
 
 **Identitas**
 - **Nama    :** Fahira Ryhanabila
@@ -25,40 +27,73 @@ samples, guidance on mobile development, and a full API reference.
 - **Kelas   :** PBP E
 
 ### Fitur Halaman Utama
-- **InfoCard:** NPM, Name, dan Class.
-- **ItemCard:** Lihat Skills, Lihat Experience, Lihat Education, Tambah Experience, Tambah Education, Log Out, dengan masing-masing item memiliki warna dan ikon yang berbeda.
-- **SnackBar:** Muncul saat ItemCard ditekan.
-- Halaman dapat di-scroll agar tidak overflow di layar kecil.
+- **Halaman utama:** InfoCard (NPM, Name, Class) dan ItemCard (Lihat Skills, Lihat Experience, Lihat Education, Tambah Experience, Tambah Education, Login, Logout).
+- **Experience dan Education:** daftar (publik, tanpa login) dengan *pull-to-refresh*, state loading, error (tombol Retry), dan kosong, serta halaman detail.
+- **Autentikasi token:** Login ke Django (`/api/v1/auth/token/`), token disimpan di memori (`AuthState`), dan Logout mencabut token di server.
+- **Route guard:** Tambah Experience/Education memerlukan login lewat `ensureLoggedIn(context)`. Operasi baca bersifat publik, operasi tulis memerlukan token.
+- **Penanganan sesi habis:** jika token ditolak server, sesi dihapus dan pengguna diminta login ulang.
+- **CI/CD:** GitHub Actions (`very_good_workflows`) dan unggah APK release sebagai artefak `app-release-apk`.
+
+> Catatan: kartu "Lihat Skills" belum terhubung ke API (hanya menampilkan SnackBar).
+
+### Backend
+- **Repositori backend Django:** https://github.com/fahiraryhanabila/myportofolio
+
+| Method | Path | Autentikasi | Tujuan |
+|---|---|---|---|
+| GET | `/api/v1/experiences/` | Publik | Daftar experience |
+| POST | `/api/v1/experiences/` | `Authorization: Token <key>` (superuser) | Tambah experience |
+| GET | `/api/v1/education/` | Publik | Daftar education |
+| POST | `/api/v1/education/` | `Authorization: Token <key>` (superuser) | Tambah education |
+| POST | `/api/v1/auth/token/` | Publik | Tukar username + password dengan token |
+| POST | `/api/v1/auth/logout/` | `Authorization: Token <key>` | Cabut token |
 
 ### Framework, Assets & Credits
-- **Flutter & Dart** sebagai framework dan bahasa pemrograman.
-- **Roboto** sebagai font bawaan Material.
-- **Material Icons** sebagai ikon bawaan Flutter.
-- **material_ui** sebagai paket pustaka Material (pengganti `flutter/material.dart`).
-
-Tidak ada aset eksternal yang digunakan.
+- **Framework & Bahasa Pemograman:** Flutter dan Dart.
+- **Paket:** `http`, `provider`, `json_annotation`, `json_serializable`, `build_runner`, `material_ui`.
+- **Roboto** (font bawaan Material) dan **Material Icons** (ikon bawaan Flutter).
 
 ### Cara Menjalankan
 
-1. Pasang [Flutter SDK](https://docs.flutter.dev/get-started/install) dan pastikan `flutter doctor` tidak menunjukkan masalah pada Android toolchain atau Chrome.
-2. Clone repositori dan masuk ke foldernya:
+1. Pasang [Flutter SDK](https://docs.flutter.dev/get-started/install) dan pastikan `flutter doctor` tidak menunjukkan masalah.
+2. Jalankan backend Django (dari repositori backend):
+   ```bash
+   pip install -r requirements.txt
+   python manage.py migrate
+   python manage.py runserver
+   ```
+   Buat akun superuser untuk login: `python manage.py createsuperuser`.
+3. Clone repositori ini dan unduh dependensi:
    ```bash
    git clone https://github.com/fahiraryhanabila/myportofolio_mobile.git
    cd myportofolio_mobile
-   ```
-3. Unduh dependensi:
-   ```bash
    flutter pub get
    ```
-4. Jalankan aplikasi:
+4. Hasilkan berkas `*.g.dart` (model JSON). Berkas ini diabaikan Git, jadi wajib dijalankan setelah clone dan setiap model berubah:
    ```bash
-   flutter run -d chrome     # di browser Chrome
-   flutter run               # di HP Android / emulator yang terhubung
+   dart run build_runner build --delete-conflicting-outputs
    ```
-5. (Opsional) Cek kualitas kode:
+5. Jalankan aplikasi dengan URL API yang sesuai:
    ```bash
-   flutter analyze
+   # Chrome / Web (backend lokal)
+   flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
+
+   # Emulator Android (default: http://10.0.2.2:8000)
+   flutter run
+
+   # Backend yang sudah di-deploy
+   flutter run -d chrome --dart-define=API_BASE_URL=https://<url-deploy>
    ```
+6. Cek kualitas kode:
+   ```bash
+   dart format .
+   flutter analyze lib test
+   ```
+
+**Build APK release:**
+```bash
+flutter build apk --release --dart-define=API_BASE_URL=https://<url-deploy>
+```
 
 ### Struktur Kode
 
@@ -66,14 +101,27 @@ File utama aplikasi berada di dalam folder `lib/` dengan pembagian sebagai berik
 
 ```
 lib/
-├── main.dart                    # Entry point dan konfigurasi tema aplikasi
+├── main.dart                         
+├── config.dart                       
+├── models/
+│   ├── experience.dart               
+│   └── education.dart              
+├── services/
+│   ├── api_client.dart              
+│   └── auth_state.dart               
 ├── screens/
-│   ├── menu.dart                # Halaman utama
-│   ├── experience_form.dart     # Form tambah experience
-│   └── education_form.dart      # Form tambah education
+│   ├── menu.dart                     
+│   ├── login_screen.dart             
+│   ├── experience_list_screen.dart   
+│   ├── experience_detail_screen.dart 
+│   ├── experience_form.dart          
+│   ├── education_list_screen.dart   
+│   ├── education_detail_screen.dart  
+│   └── education_form.dart           
 └── widgets/
-    ├── item_card.dart           # Kartu tombol menu (ItemCard)
-    └── left_drawer.dart         # Drawer navigasi
+    ├── item_card.dart              
+    ├── left_drawer.dart             
+    └── auth_guard.dart              
 ```
 
 ## Tugas 7
@@ -276,3 +324,65 @@ Mengirim potongan kode `isDriveThumbnail` untuk memastikan validasi URL sudah be
 
 ### **5. Evaluasi Kritis terhadap Penggunaan AI**
 AI membantu dalam mempermudah pemahaman dan penyelesaian masalah, tetapi tiap sarannya tetap perlu diverifikasi lebih lanjut. Saya mencocokkan penjelasan `material_ui` dengan catatan Tutorial 09, menelusuri error `flutter analyze` hingga menemukan masalah sinkronisasi branch, serta menyesuaikan validasi Education dengan model Django. Dengan demikian, AI berperan sebagai alat bantu, sedangkan verifikasi dan keputusan akhir tetap saya lakukan sendiri.
+
+## Tugas 9
+1. Alasan mengapa `@JsonSerializable(fieldRename: FieldRename.snake)` dan `@JsonKey(includeToJson: false)` digunakan adalah untuk membuat serialisasi JSON lebih terstruktur dan mengurangi kesalahan dibadingkan dengan mengirim `Map<String, dynamic>` mentah dari *widget*.
+
+- `JsonSerializable(fieldRename: FieldRename.snake)` : Menghasilkan kode serialisasi otomatis dan mengubah nama field Dart (*camelCase*) menjadi format *snake_case* sesuai kebutuhan Django REST Framework (DRF).
+- `@JsonKey(includeToJson: false)`: Mengecualikan field tertentu seperti `id` dan `starCount`, agar tidak ikut dikirim ke dalam body POST karena nilainya dikelola oleh server.
+
+Adapun contoh *bug* yang dicegah adalah pada model Education, penggunaan key `startYear` alih-alih `start_year` dapat menyebabkan Django menganggap field wajib belum diisi dan mengembalikan respon 400. Selain itu, anotasi `@JsonKey` mencegah field yang seharusnya dikelola oleh server ikut terkirim oleh klien.
+
+2. Alasan mengapa `Future` yang diteruskan ke `FutureBuilder` harus diinisialisasi di dalam `initState()` adalah karena `build()` dapat dipanggil berkali-kali, sehingga inisialisasi `Future` di dalamnya dapat memicu request HTTP berulang kali setiap terjadi *rebuild*. Sementara itu, `initState()` hanya berjalan sekali sehingga request cukup dilakukan satu kali. Request berikutnya dapat dijalankan melalui mekanisme `_reload()` ketika diperlukan.
+
+Sedangkan alasan mengapa `ApiClient` sebaiknya melempar `ApiException` daripada mengembalikan `null` pada respons HTTP non-2xx adalah karena `ApiException` memberikan informasi kegagalan berupa `statusCode` dan `message`, sehingga aplikasi dapat menangani error sesuai penyebabnya, seperti 401 (sesi berakhir) atau 403 (akses ditolak). Sebaliknya, `null` tidak menjelaskan penyebab kegagalan dan berisiko menyebabkan *null-pointer error*.
+
+3. `SessionAuthentication` menggunakan cookie sesi dan mekanisme CSRF, sehingga lebih cocok untuk aplikasi web berbasis browser. Sementara itu, `TokenAuthentication` menggunakan token yang dikirim melalui header `Authorization`, sehingga lebih sesuai untuk aplikasi mobile seperti Flutter yang tidak bergantung pada cookie browser.
+
+`myportofolio_mobile` menggunakan `TokenAuthentication` karena lebih praktis untuk autentikasi mobile, yaitu dengan menyimpan token setelah login dan mengirimkannya pada setiap request API. Sementara itu, `SessionAuthentication` tetap diaktifkan pada backend karena Django juga melayani aplikasi web, seperti halaman login, Django Admin, dan Browsable API yang masih membutuhkan autentikasi berbasis sesi. 
+
+4. Pipeline CI/CD pada proyek ini digunakan untuk memastikan kualitas kode sekaligus menghasilkan aplikasi yang siap didistribusikan. Prosesnya dibagi dalam 2 job utama:
+
+* **Job `build` (CI):** Mengunakan `very_good_workflows/flutter_package.yml@v2` untuk memeriksa kualitas kode melalui:
+- `build_runner`: Menghasilkan file `*.g.dart`.
+- `dart format`: Memeriksa format kode.
+- `flutter analyze`: Memeriksa kesalahan kode.
+- `flutter test`: Menjalankan pengujian dan *coverage*.
+- `min_coverage`: Memeriksa cakupan pengujian (diatur 0 sehingga tidak menggagalkan pipeline).
+
+* **Job `build_apk` (CD):** Dijalankan setelah job `build` berhasil (`needs: build`). Job ini menjalankan `build_runner` dan `flutter build apk --release`, kemudian mengunggah hasil APK sebagai artefak yang dapat diunduh melalui GitHub Actions.
+
+Adapun alasan `*.g.dart` dimasukkan ke `.gitignore` adalah karena file `*.g.dart` merupakan hasil *generate* otomatis sehingga tidak perlu di-*commit* untuk menghindari konflik dan perubahan kode yang tidak diperlukan. CI tetap dapat menggunakannya karena file tersebut akan dibuat secara otomatis oleh `build_runner` saat pipeline dijalankan.
+
+### **AI Disclosure Tugas 9**
+AI digunakan dalam proyek ini sebagai sarana pendukung dalam memahami dan menerapkan pola integrasi *backend*, autentikasi token, dan CI/CD pada aplikasi Flutter saat pengerjaan. Keputusan dan implementasi akhir tetap dilakukan oleh saya berdasarkan *requirement* tugas dan kondisi dari proyek.
+
+### **1. Alat AI yang Digunakan**
+* **ChatGPT** (OpenAI)
+
+### **2. Ruang Lingkup Bantuan AI**
+* **List Screen:** Memahami penanganan kondisi kosong dan daftar data (`RefreshIndicator`, `ListView.builder`, `Card`, `ListTile`) pada `EducationListScreen`.
+* **Navigasi dan alur data:** Memahami cara `Navigator.push` mengirim objek dari daftar ke Detail Screen tanpa `GET` ulang.
+* **Detail Screen:** Memahami struktur `ExperienceDetailScreen`, termasuk *conditional rendering* thumbnail, `errorBuilder`, `_formatDate`, dan status `isOngoing`.
+
+### **3. Strategi *Prompting***
+* **Code Explanation Prompting:** Mengirim potongan kode lalu meminta penjelasan fungsi tiap bagian.
+* **Clarification Follow-up:** Menanyakan perbedaan bagian yang menangani kondisi kosong dengan bagian yang menampilkan daftar.
+
+### **4. Log *Prompting* AI**
+**Format Log:** `[ID] / [Tugas] - [Deskripsi Penggunaan AI]: [Link ke Chat]`
+**001 / Tugas 9 - Memahami pemisahan kondisi kosong dan daftar pada List Screen**: https://chatgpt.com/share/6b0c55ab-4e5c-83ec-91b5-e5128c09300a
+Menanyakan fungsi bagian `educations.isEmpty` dan bagian `ListView.builder`. 
+**002 / Tugas 9 - Memahami pull-to-refresh pada daftar kosong**: https://chatgpt.com/share/6b0c55ab-4e5c-83ec-91b5-e5128c09300a
+Memahami alasan pesan "No education found." tetap dibungkus `SingleChildScrollView` dengan `AlwaysScrollableScrollPhysics`.
+**003 / Tugas 9 - Memahami `ListView.builder`, `Card`, dan `ListTile`**: https://chatgpt.com/share/6b0c55ab-4e5c-83ec-91b5-e5128c09300a
+Memahami peran `itemCount`, `itemBuilder`, dan tiap komponen kartu (`leading`, `title`, `subtitle`).
+**004 / Tugas 9 - Memahami pengiriman objek ke Detail Screen**: https://chatgpt.com/share/6b0c55ab-4e5c-83ec-91b5-e5128c09300a
+Memahami `Navigator.push` dengan `EducationDetailScreen(education: education)`, sehingga halaman detail menerima objek dari daftar dan tidak perlu `GET` ulang.
+**005 / Tugas 9 - Memahami penampilan thumbnail dan penanganan gambar gagal**: https://chatgpt.com/share/6b0c55ab-4e5c-83ec-91b5-e5128c09300a
+Memahami *conditional rendering* dengan `if (...) ...[]`, `ClipRRect`, `AspectRatio`, `BoxFit.cover`, dan `errorBuilder`.
+**006 / Tugas 9 - Memahami `_formatDate` dan status `isOngoing`**: https://chatgpt.com/share/6b0c55ab-4e5c-83ec-91b5-e5128c09300a
+Memahami fungsi `_formatDate` (parameter nullable, `toLocal`, `split`) dan operator ternary untuk menampilkan "Ongoing" atau tanggal selesai.
+
+### **5. Evaluasi Kritis terhadap Penggunaan AI**
+Penggunaan AI cukup membantu dalam memahami kode, terutama pada syntax yang masih asing. Namun, setiap penjelasan tetap perlu diverifikasi dengan kode proyek. Misalnya, penjelasan mengenai Detail Screen menyebut kategori `Organization`, padahal kategori yang tersedia pada Django adalah `internship`, `research`, `volunteer`, `part-time`, `full-time`, dan `freelance`. Oleh karena itu, saya mencocokkan setiap penjelasan dengan model dan serializer Django untuk memastikan kesesuaiannya. Dengan demikian, AI menjadi alat bantu pemahaman, sementara verifikasi dan keputusan akhir tetap dilakukan secara mandiri.

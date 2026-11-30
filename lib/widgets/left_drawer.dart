@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
@@ -18,7 +19,6 @@ class LeftDrawer extends StatelessWidget {
     return Drawer(
       child: ListView(
         children: [
-          //header
           DrawerHeader(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.primary,
@@ -43,7 +43,6 @@ class LeftDrawer extends StatelessWidget {
             ),
           ),
 
-          // routing
           ListTile(
             leading: const Icon(Icons.home_outlined),
             title: const Text('Home'),
@@ -67,11 +66,22 @@ class LeftDrawer extends StatelessWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.school_outlined),
+            title: const Text('Education'),
+            onTap: () {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const EducationListScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.add_circle_outline),
             title: const Text('Add Experience'),
             onTap: () async {
               final navigator = Navigator.of(context);
-              // Guard dijalankan dulu selagi drawer masih terbuka
               if (!await ensureLoggedIn(context)) return;
               navigator.pop(); // tutup drawer
               navigator.push(
@@ -84,9 +94,11 @@ class LeftDrawer extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.library_add_outlined),
             title: const Text('Add Education'),
-            onTap: () {
-              Navigator.push(
-                context,
+            onTap: () async {
+              final navigator = Navigator.of(context);
+              if (!await ensureLoggedIn(context)) return;
+              navigator.pop(); // tutup drawer
+              navigator.push(
                 MaterialPageRoute(
                   builder: (context) => const EducationFormPage(),
                 ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/models/experience.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
@@ -24,7 +25,6 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   DateTime? _endDate;
   bool _isSubmitting = false;
 
-  // nilai API -> label tampilan
   final Map<String, String> _types = const {
     'full-time': 'Full-Time',
     'part-time': 'Part-Time',
@@ -56,18 +56,6 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     setState(() {
       _endDate = date;
       _dateController.text = _formatDate(date);
-    });
-  }
-
-  void _resetForm() {
-    _formKey.currentState!.reset();
-    setState(() {
-      _title = "";
-      _description = "";
-      _imageUrl = "";
-      _type = "full-time";
-      _endDate = null;
-      _dateController.clear();
     });
   }
 
@@ -123,22 +111,36 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
         ),
       );
       if (!mounted) return;
-      _resetForm();
+
+      // Ke daftar, supaya data baru langsung terlihat.
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ExperienceListScreen()),
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       final tokenRejected =
           e.statusCode == 401 ||
           (e.statusCode == 403 && e.message.contains('Invalid token'));
-      String message;
+
       if (tokenRejected) {
         await auth.logout();
-        message = 'Sesi habis. Silakan login lagi.';
-      } else if (e.statusCode == 403) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sesi habis. Silakan login lagi.')),
+        );
+        await ensureLoggedIn(context); // minta login ulang
+        return;
+      }
+
+      String message;
+      if (e.statusCode == 403) {
         message = 'Akun ini tidak diizinkan menambah experience.';
+      } else if (e.statusCode == 400) {
+        message = 'Data tidak valid: ${e.message}';
       } else {
         message = 'Gagal menyimpan (${e.statusCode}).';
       }
-      if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     } catch (_) {
@@ -255,7 +257,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                   onChanged: (String? value) => _imageUrl = value ?? "",
                   validator: (String? value) {
                     if (value == null || value.trim().isEmpty) {
-                      return null; // opsional
+                      return null;
                     }
                     final text = value.trim();
                     if (text.length > 200) {
