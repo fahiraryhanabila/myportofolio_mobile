@@ -20,7 +20,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
 
   String _title = "";
   String _description = "";
-  String _type = "full-time"; 
+  String _type = "full-time";
   String _imageUrl = "";
   DateTime? _endDate;
   bool _isSubmitting = false;
@@ -257,7 +257,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                   onChanged: (String? value) => _imageUrl = value ?? "",
                   validator: (String? value) {
                     if (value == null || value.trim().isEmpty) {
-                      return null; 
+                      return null;
                     }
                     final text = value.trim();
                     if (text.length > 200) {

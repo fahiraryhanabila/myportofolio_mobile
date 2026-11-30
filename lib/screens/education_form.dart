@@ -20,7 +20,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
   final _endYearController = TextEditingController();
 
   String _institution = "";
-  String? _level; 
+  String? _level;
   String _description = "";
   bool _isOngoing = false;
   String _skills = "";
@@ -156,7 +156,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Sesi habis. Silakan login lagi.')),
         );
-        await ensureLoggedIn(context); 
+        await ensureLoggedIn(context);
         return;
       }
 

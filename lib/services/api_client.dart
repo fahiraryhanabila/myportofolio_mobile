@@ -26,7 +26,7 @@ class ApiClient {
 
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
-  // Experience 
+  // Experience
 
   Future<List<Experience>> getExperiences() async {
     final response = await _client.get(
